@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
-import { Aperture, Fingerprint, MessageSquare, Sparkles, Image as ImageIcon, Wand2, Loader2, Save } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Aperture, Fingerprint, MessageSquare, Sparkles, Image as ImageIcon, Wand2, Loader2 } from 'lucide-react';
 import { LabButton } from './LabButton';
+import ShareButtons from './ShareButtons';
 import { UserData } from '../types';
 import { generateFutureSelf, editUserImage } from '../services/geminiService';
+import { generateComparisonPrompt, getEditPromptForDecay, getEditPromptForOptimized } from '../prompts/futureSelf';
 
 interface ResultsViewProps {
   userData: UserData;
@@ -11,11 +13,24 @@ interface ResultsViewProps {
   userImageMime: string;
   onOpenChat: () => void;
   onOpenBioCard: () => void;
+  shareUrl?: string;
 }
 
-export const ResultsView: React.FC<ResultsViewProps> = ({ userImage, userImageBase64, userImageMime, onOpenChat, onOpenBioCard }) => {
+export const ResultsView: React.FC<ResultsViewProps> = ({ userData, userImage, userImageBase64, userImageMime, onOpenChat, onOpenBioCard, shareUrl }) => {
   const [sliderVal, setSliderVal] = useState(50);
   const [generatedImage, setGeneratedImage] = useState<string | null>(null);
+
+  // Calculate biological ages
+  const bioAges = useMemo(() => {
+    const baseAge = 32;
+    const penalty = (10 - userData.sleep) * 1.2
+      + (userData.stress * 0.5)
+      + (userData.nutrition.includes('Procesada') ? 3 : 0);
+    return {
+      decay: Math.round(baseAge + penalty),
+      optimized: baseAge - 5
+    };
+  }, [userData]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [mode, setMode] = useState<'view' | 'generate' | 'edit'>('view');
@@ -139,6 +154,37 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ userImage, userImageBa
                         {mode === 'generate' ? "GENERATE FUTURE SELF" : "EDIT VISUALIZATION"}
                     </h3>
                     
+                    {mode !== 'view' && (
+                        <div className="flex flex-wrap gap-2 text-xs font-mono text-slate-400">
+                            <button
+                              type="button"
+                              className="px-3 py-1 border border-slate-700 rounded hover:border-cyan-500 hover:text-cyan-300 transition-colors"
+                              onClick={() => {
+                                if (mode === 'generate') {
+                                  setPrompt(generateComparisonPrompt(userData));
+                                } else {
+                                  setPrompt(getEditPromptForDecay(userData));
+                                }
+                              }}
+                            >
+                              Ruta actual
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 py-1 border border-slate-700 rounded hover:border-cyan-500 hover:text-cyan-300 transition-colors"
+                              onClick={() => {
+                                if (mode === 'generate') {
+                                  setPrompt(generateComparisonPrompt(userData));
+                                } else {
+                                  setPrompt(getEditPromptForOptimized(userData));
+                                }
+                              }}
+                            >
+                              Ruta NGX
+                            </button>
+                        </div>
+                    )}
+
                     {activeImage && mode === 'edit' && (
                         <div className="relative h-48 w-full bg-slate-900 rounded overflow-hidden">
                              <img src={activeImage} className="w-full h-full object-contain" />
@@ -190,9 +236,16 @@ export const ResultsView: React.FC<ResultsViewProps> = ({ userImage, userImageBa
       
       {/* Footer Controls */}
       <div className="p-6 bg-black border-t border-white/10 flex flex-col md:flex-row gap-4 justify-between items-center relative z-20">
-         <LabButton onClick={onOpenBioCard} variant="secondary" className="w-full md:w-auto">
-           <Fingerprint size={16} /> BIO-CARD
-         </LabButton>
+         <div className="flex gap-2 w-full md:w-auto">
+           <LabButton onClick={onOpenBioCard} variant="secondary" className="flex-1 md:flex-none">
+             <Fingerprint size={16} /> BIO-CARD
+           </LabButton>
+           <ShareButtons
+             shareUrl={shareUrl}
+             bioAgeDecay={bioAges.decay}
+             bioAgeOptimized={bioAges.optimized}
+           />
+         </div>
          <LabButton onClick={onOpenChat} className="w-full md:w-auto animate-bounce-slow" variant="magic">
            <MessageSquare size={16} /> ORACLE CHAT <Sparkles size={12} className="ml-1"/>
          </LabButton>

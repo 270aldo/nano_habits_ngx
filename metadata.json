@@ -1,0 +1,7 @@
+{
+  "name": "NANO_HABITS // NGX Labs",
+  "description": "A futuristic bio-optimization interface that analyzes user habits to project future biological outcomes using Gemini AI.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

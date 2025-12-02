@@ -13,4 +13,16 @@ export interface Message {
   action?: boolean;
 }
 
-export type ViewState = 'hero' | 'truthLog' | 'processing' | 'results';
+// Added 'emailCapture' view for lead capture gate
+export type ViewState = 'hero' | 'truthLog' | 'processing' | 'emailCapture' | 'results';
+
+// Result data for sharing
+export interface ResultData {
+  id?: string;
+  email?: string;
+  userData: UserData;
+  bioAnalysis?: string;
+  bioAgeDecay: number;
+  bioAgeOptimized: number;
+  shareUrl?: string;
+}

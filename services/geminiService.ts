@@ -1,163 +1,172 @@
-import { GoogleGenAI, Content, Part } from "@google/genai";
+/**
+ * NANO_HABITS - Gemini Service (Frontend Client)
+ *
+ * This service now proxies all AI calls through the backend API
+ * to keep the API key secure and enable rate limiting.
+ */
+
 import { UserData, Message } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const API_BASE = '/api';
 
-// --- 1. IMAGE ANALYSIS (Gemini 3 Pro) ---
+// --- Helper for API calls ---
+async function apiCall<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers
+    }
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: 'Network error' }));
+    throw new Error(error.message || error.error || 'API request failed');
+  }
+
+  return response.json();
+}
+
+// --- 1. IMAGE ANALYSIS ---
 export const analyzeUserImage = async (base64Image: string, mimeType: string = 'image/jpeg'): Promise<string> => {
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-preview',
-      contents: {
-        parts: [
-          { inlineData: { mimeType, data: base64Image } },
-          { text: "Analyze this face for biological markers of stress, sleep deprivation, and hydration. Be brief, clinical, and futuristic (NGX Labs style). Output a short diagnostic summary." }
-        ]
-      }
+    const result = await apiCall<{ success: boolean; analysis: string }>('/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ image: base64Image, mimeType })
     });
-    return response.text || "Analysis complete. Markers identified.";
+    return result.analysis;
   } catch (e) {
-    console.error(e);
+    console.error('Analyze Error:', e);
     return "Visual cortex connection failed.";
   }
 };
 
-// --- 2. FAST RESPONSE (Gemini 2.5 Flash Lite) ---
+// --- 2. FAST RESPONSE (System Status) ---
 export const getQuickStatus = async (): Promise<string> => {
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-flash-lite-latest',
-      contents: "Generate a short, cool, futuristic system status message (e.g., 'Core Online', 'Synapse firing'). Max 5 words."
-    });
-    return response.text || "SYSTEM READY";
+    const result = await apiCall<{ success: boolean; status: string }>('/status');
+    return result.status;
   } catch (e) {
     return "SYSTEM ONLINE";
   }
 };
 
-// --- 3. THINKING MODE PROTOCOL (Gemini 3 Pro + Thinking) ---
+// --- 3. THINKING MODE PROTOCOL ---
 export const generateDeepProtocol = async (userData: UserData): Promise<string> => {
   try {
-    const prompt = `Generate a highly detailed, scientific, step-by-step bio-optimization protocol for a user with:
-    Sleep: ${userData.sleep}h, Stress: ${userData.stress}/10, Nutrition: ${userData.nutrition}.
-    Focus on molecular mechanisms, circadian biology, and supplement stacks.`;
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-preview',
-      contents: prompt,
-      config: {
-        thinkingConfig: { thinkingBudget: 32768 }, // Max thinking for deep reasoning
-      }
+    const result = await apiCall<{ success: boolean; protocol: string }>('/chat/protocol', {
+      method: 'POST',
+      body: JSON.stringify({ userData })
     });
-    return response.text || "Protocol generation failed.";
+    return result.protocol;
   } catch (error) {
-    console.error("Thinking Error:", error);
+    console.error("Protocol Error:", error);
     return "Neural overload. Computational budget exceeded.";
   }
 };
 
-// --- 4. CHATBOT (Gemini 3 Pro) ---
-export const chatWithOracle = async (history: Message[], newMessage: string): Promise<{text: string, sources?: any[]}> => {
+// --- 4. CHATBOT ---
+export const chatWithOracle = async (history: Message[], newMessage: string): Promise<{ text: string; sources?: any[] }> => {
   try {
-    // Convert app history to Gemini Content format
-    const contents: Content[] = history
-        .filter(m => m.type !== 'status' && m.type !== 'protocol') // Filter out system status/special messages
-        .map(m => ({
-            role: m.role === 'user' ? 'user' : 'model',
-            parts: [{ text: m.text }] as Part[]
-        }));
-
-    // Add the new message
-    contents.push({
-        role: 'user',
-        parts: [{ text: newMessage }]
+    const result = await apiCall<{ success: boolean; text: string; sources?: any[] }>('/chat', {
+      method: 'POST',
+      body: JSON.stringify({ history, message: newMessage })
     });
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-preview',
-      contents: contents,
-      config: {
-        systemInstruction: "You are ORACLE, an advanced bio-AI. Be helpful, scientific, but slightly cryptic/futuristic. Keep answers concise unless asked for detail.",
-      }
-    });
-    return { text: response.text || "..." };
+    return { text: result.text, sources: result.sources };
   } catch (e) {
     console.error("Chat Error", e);
     return { text: "Connection unstable. Re-aligning neural link..." };
   }
 };
 
-// --- 5. SEARCH GROUNDING (Gemini 2.5 Flash + Google Search) ---
-export const searchBioTrends = async (query: string): Promise<{text: string, sources?: any[]}> => {
+// --- 5. SEARCH GROUNDING ---
+export const searchBioTrends = async (query: string): Promise<{ text: string; sources?: any[] }> => {
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: query,
-      config: {
-        tools: [{ googleSearch: {} }]
-      }
+    const result = await apiCall<{ success: boolean; text: string; sources?: any[] }>('/chat/search', {
+      method: 'POST',
+      body: JSON.stringify({ query })
     });
-    
-    const sources = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    return { text: response.text || "No data found.", sources };
+    return { text: result.text, sources: result.sources };
   } catch (e) {
-    console.error(e);
-    return { text: "Search uplink offline." };
+    console.error('Search Error:', e);
+    return { text: "Search uplink offline.", sources: [] };
   }
 };
 
-// --- 6. IMAGE GENERATION (Gemini 3 Pro Image) ---
+// --- 6. IMAGE GENERATION ---
 export const generateFutureSelf = async (prompt: string, size: string = "1K", aspectRatio: string = "1:1"): Promise<string | null> => {
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-pro-image-preview',
-      contents: { parts: [{ text: prompt }] },
-      config: {
-        imageConfig: {
-          imageSize: size as any,
-          aspectRatio: aspectRatio as any
-        }
-      }
+    const result = await apiCall<{ success: boolean; image?: string; error?: string }>('/image/generate', {
+      method: 'POST',
+      body: JSON.stringify({ prompt, size, aspectRatio })
     });
-    
-    for (const part of response.candidates?.[0]?.content?.parts || []) {
-      if (part.inlineData) {
-        return `data:image/png;base64,${part.inlineData.data}`;
-      }
-    }
-    return null;
+    return result.image || null;
   } catch (e) {
     console.error("Image Gen Error:", e);
     return null;
   }
 };
 
-// --- 7. IMAGE EDITING (Gemini 2.5 Flash Image) ---
+// --- 7. IMAGE EDITING ---
 export const editUserImage = async (base64Image: string, prompt: string, mimeType: string = 'image/jpeg'): Promise<string | null> => {
   try {
-    // Remove header if present to get pure base64
-    const cleanBase64 = base64Image.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, "");
-    
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash-image', // Specifically requested for editing
-      contents: {
-        parts: [
-          { inlineData: { mimeType: mimeType, data: cleanBase64 } },
-          { text: prompt }
-        ]
-      }
+    const result = await apiCall<{ success: boolean; image?: string; error?: string }>('/image/edit', {
+      method: 'POST',
+      body: JSON.stringify({ image: base64Image, prompt, mimeType })
     });
-
-    for (const part of response.candidates?.[0]?.content?.parts || []) {
-        if (part.inlineData) {
-            return `data:image/png;base64,${part.inlineData.data}`;
-        }
-    }
-    return null;
+    return result.image || null;
   } catch (e) {
     console.error("Image Edit Error:", e);
     return null;
   }
 };
 
-export { ai };
+// --- 8. LEAD CAPTURE ---
+export const captureLead = async (email: string, userData?: UserData, bioAnalysis?: string): Promise<{ success: boolean; id?: string }> => {
+  try {
+    const result = await apiCall<{ success: boolean; id?: string; message?: string }>('/leads', {
+      method: 'POST',
+      body: JSON.stringify({ email, userData, bioAnalysis })
+    });
+    return { success: result.success, id: result.id };
+  } catch (e) {
+    console.error("Lead Capture Error:", e);
+    return { success: false };
+  }
+};
+
+// --- 9. SAVE/GET RESULT (for deep links) ---
+export const saveResult = async (data: {
+  email?: string;
+  userData: UserData;
+  bioAnalysis?: string;
+  bioAgeDecay: number;
+  bioAgeOptimized: number;
+  imageDecay?: string;
+  imageOptimized?: string;
+}): Promise<{ success: boolean; id?: string; shareUrl?: string }> => {
+  try {
+    const result = await apiCall<{ success: boolean; id: string; shareUrl: string }>('/results', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+    return result;
+  } catch (e) {
+    console.error("Save Result Error:", e);
+    return { success: false };
+  }
+};
+
+export const getResult = async (id: string): Promise<any | null> => {
+  try {
+    const result = await apiCall<{ success: boolean; result: any }>(`/results/${id}`);
+    return result.result;
+  } catch (e) {
+    console.error("Get Result Error:", e);
+    return null;
+  }
+};
+
+// Export a dummy ai object for compatibility (LiveSession uses it directly)
+// TODO: Create a dedicated WebSocket endpoint for LiveSession
+export const ai = null;

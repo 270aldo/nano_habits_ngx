@@ -72,6 +72,10 @@ export const LiveSession: React.FC<LiveSessionProps> = ({ onClose }) => {
     }, [isMuted]);
 
     useEffect(() => {
+        if (!ai || !(ai as any).live) {
+            setError('Live session no disponible en esta versión');
+            return;
+        }
         let active = true;
         let sessionToClose: any = null;
         

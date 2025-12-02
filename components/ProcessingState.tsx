@@ -20,14 +20,24 @@ export const ProcessingState: React.FC<ProcessingStateProps> = ({ onFinish }) =>
     ];
     let delay = 0;
     
+    const timeouts: number[] = [];
+
     sequence.forEach((text, i) => {
       delay += Math.random() * 600 + 400;
-      setTimeout(() => {
+      const t = window.setTimeout(() => {
         setLogs(prev => [...prev, text]);
         if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(5);
-        if (i === sequence.length - 1) setTimeout(onFinish, 1200);
+        if (i === sequence.length - 1) {
+          const endTimeout = window.setTimeout(onFinish, 1200);
+          timeouts.push(endTimeout);
+        }
       }, delay);
+      timeouts.push(t);
     });
+
+    return () => {
+      timeouts.forEach(clearTimeout);
+    };
   }, [onFinish]);
 
   return (

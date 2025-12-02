@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Aperture } from 'lucide-react';
 import { GlobalStyles } from './components/GlobalStyles';
 import { HeroSection } from './components/HeroSection';
@@ -7,8 +7,9 @@ import { ProcessingState } from './components/ProcessingState';
 import { ResultsView } from './components/ResultsView';
 import { AgentWidget } from './components/AgentWidget';
 import { BioCard } from './components/BioCard';
-import { UserData, ViewState } from './types';
-import { getQuickStatus } from './services/geminiService';
+import EmailCapture from './components/EmailCapture';
+import { UserData, ViewState, ResultData } from './types';
+import { getQuickStatus, captureLead, saveResult } from './services/geminiService';
 
 export default function App() {
   const [view, setView] = useState<ViewState>('hero');
@@ -20,13 +21,75 @@ export default function App() {
   const [showAgent, setShowAgent] = useState(false);
   const [showBioCard, setShowBioCard] = useState(false);
   const [systemStatus, setSystemStatus] = useState("SYSTEM ONLINE");
-  
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [resultData, setResultData] = useState<ResultData | null>(null);
+  const [isCapturingLead, setIsCapturingLead] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+
   // Fallback image if user doesn't upload one
   const defaultImage = "https://picsum.photos/800/1200";
+
+  // Calculate biological ages based on user data
+  const bioAges = useMemo(() => {
+    if (!userData) return { decay: 37, optimized: 27 };
+    const baseAge = 32;
+    const penalty = (10 - userData.sleep) * 1.2
+      + (userData.stress * 0.5)
+      + (userData.nutrition.includes('Procesada') ? 3 : 0);
+    return {
+      decay: Math.round(baseAge + penalty),
+      optimized: baseAge - 5
+    };
+  }, [userData]);
 
   useEffect(() => {
      getQuickStatus().then(setSystemStatus);
   }, []);
+
+  // Handle email submission
+  const handleEmailSubmit = async (email: string) => {
+    setIsCapturingLead(true);
+    setEmailError(null);
+    try {
+      // Capture lead
+      const leadRes = await captureLead(email, userData || undefined, bioAnalysis);
+      if (!leadRes.success) {
+        throw new Error('No se pudo guardar tu email. Intenta nuevamente.');
+      }
+      setUserEmail(email);
+
+      // Save result for deep linking
+      if (userData) {
+        const result = await saveResult({
+          email,
+          userData,
+          bioAnalysis,
+          bioAgeDecay: bioAges.decay,
+          bioAgeOptimized: bioAges.optimized
+        });
+        if (result.success) {
+          setResultData({
+            id: result.id,
+            email,
+            userData,
+            bioAnalysis,
+            bioAgeDecay: bioAges.decay,
+            bioAgeOptimized: bioAges.optimized,
+            shareUrl: result.shareUrl
+          });
+        } else {
+          setEmailError('No pudimos crear tu enlace de compartir, pero tu análisis está listo.');
+        }
+      }
+
+      setView('results');
+    } catch (error) {
+      console.error('Lead capture failed:', error);
+      setEmailError(error instanceof Error ? error.message : 'Error inesperado al guardar tu email');
+    } finally {
+      setIsCapturingLead(false);
+    }
+  };
 
   return (
     <div className="w-full h-screen bg-black text-slate-200 font-sans overflow-hidden relative selection:bg-cyan-500/30 selection:text-cyan-200">
@@ -71,17 +134,27 @@ export default function App() {
            )}
            {view === 'processing' && (
              <div className="flex-1 flex items-center justify-center p-4">
-               <ProcessingState onFinish={() => setView('results')} />
+               <ProcessingState onFinish={() => setView('emailCapture')} />
              </div>
            )}
+           {view === 'emailCapture' && userData && (
+             <EmailCapture
+               onSubmit={handleEmailSubmit}
+               bioAgeDecay={bioAges.decay}
+               bioAgeOptimized={bioAges.optimized}
+               isLoading={isCapturingLead}
+               serverError={emailError}
+             />
+           )}
            {view === 'results' && userData && (
-             <ResultsView 
-               userData={userData} 
-               userImage={userImage || defaultImage} 
+             <ResultsView
+               userData={userData}
+               userImage={userImage || defaultImage}
                userImageBase64={userImageBase64}
                userImageMime={userImageMime}
-               onOpenChat={() => setShowAgent(true)} 
-               onOpenBioCard={() => setShowBioCard(true)} 
+               onOpenChat={() => setShowAgent(true)}
+               onOpenBioCard={() => setShowBioCard(true)}
+               shareUrl={resultData?.shareUrl}
              />
            )}
         </main>
@@ -100,6 +173,7 @@ export default function App() {
           userData={userData} 
           userImage={userImage || defaultImage} 
           onClose={() => setShowBioCard(false)} 
+          shareUrl={resultData?.shareUrl}
         />
       )}
     </div>

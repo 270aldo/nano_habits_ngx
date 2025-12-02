@@ -106,7 +106,12 @@ export const AgentWidget: React.FC<AgentWidgetProps> = ({ userData, onClose, bio
                 <span className="text-xs font-mono tracking-widest text-emerald-400 flex items-center gap-2">ORACLE_AI 3.0 <Sparkles size={10}/></span>
              </div>
              <div className="flex gap-2">
-                 <button onClick={() => setLiveMode(true)} className="p-1.5 rounded-md text-red-400 hover:bg-red-500/20" title="Start Live Voice Session">
+                 <button 
+                    onClick={() => setLiveMode(true)} 
+                    disabled={typeof navigator === 'undefined' || !navigator.mediaDevices}
+                    className={`p-1.5 rounded-md ${(typeof navigator === 'undefined' || !navigator.mediaDevices) ? 'text-slate-600 cursor-not-allowed' : 'text-red-400 hover:bg-red-500/20'}`}
+                    title="Start Live Voice Session (próximamente)"
+                 >
                     <Mic size={14} />
                  </button>
                  <button onClick={() => setVoiceEnabled(!voiceEnabled)} className={`p-1.5 rounded-md transition-colors ${voiceEnabled ? 'bg-cyan-500/20 text-cyan-400' : 'text-slate-600 hover:text-slate-400'}`}>

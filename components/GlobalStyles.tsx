@@ -11,6 +11,10 @@ export const GlobalStyles = () => (
       transform-origin: top; 
       position: absolute; top: 0; left: -50%; right: -50%; bottom: -50%; z-index: 0;
     }
+    .grid-background {
+      background-size: 32px 32px;
+      background-image: linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+    }
     .scan-line {
       position: absolute; width: 100%; height: 2px; background: rgba(6, 182, 212, 0.5);
       box-shadow: 0 0 10px rgba(6, 182, 212, 0.8); animation: scan 3s ease-in-out infinite; z-index: 10;

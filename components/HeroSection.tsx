@@ -20,19 +20,49 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onStart, onImageUpload
       setAnalyzing(true);
       const mimeType = file.type;
 
-      // Convert to Base64
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const base64 = (reader.result as string).split(',')[1];
-        
+      const compressToBase64 = (file: File): Promise<string> => {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxSize = 1024;
+            let { width, height } = img;
+            if (width > height) {
+              if (width > maxSize) {
+                height *= maxSize / width;
+                width = maxSize;
+              }
+            } else {
+              if (height > maxSize) {
+                width *= maxSize / height;
+                height = maxSize;
+              }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return reject('No context');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL(mimeType, 0.85);
+            resolve(dataUrl.split(',')[1]);
+          };
+          img.onerror = reject;
+          img.src = url;
+        });
+      };
+
+      try {
+        const base64 = await compressToBase64(file);
         // Analyze immediately
         const analysis = await analyzeUserImage(base64, mimeType);
         
         setAnalyzing(false);
         onImageUpload(url, base64, mimeType, analysis);
         onStart();
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        console.error('Image processing failed', err);
+        setAnalyzing(false);
+      }
     }
   };
 

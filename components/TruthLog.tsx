@@ -12,9 +12,9 @@ export const TruthLog: React.FC<TruthLogProps> = ({ onComplete }) => {
   const [formData, setFormData] = useState<UserData>({ 
     sleep: 6, 
     stress: 5, 
-    focus: 'disperso', 
-    nutrition: 'promedio', 
-    activity: 'sedentario' 
+    focus: 'Disperso', 
+    nutrition: 'Promedio', 
+    activity: 'Sedentario' 
   });
 
   const triggerHaptic = (val: number) => {
@@ -80,7 +80,7 @@ export const TruthLog: React.FC<TruthLogProps> = ({ onComplete }) => {
       case 3: // Activity
         return (
           <div className="grid grid-cols-1 gap-2 mt-4">
-            {['Sedentario (Silla)', 'Moderado (Caminar)', 'Activo (Gym 3x)', 'Atleta (Gym 5x+)'].map((opt) => (
+            {['Sedentario', 'Moderado', 'Activo (3x/sem)', 'Atleta (5x+/sem)'].map((opt) => (
               <button 
                 key={opt} 
                 onClick={() => updateData('activity', opt)} 

@@ -6,9 +6,10 @@ interface BioCardProps {
   userData: UserData;
   userImage: string;
   onClose: () => void;
+  shareUrl?: string;
 }
 
-export const BioCard: React.FC<BioCardProps> = ({ userData, userImage, onClose }) => {
+export const BioCard: React.FC<BioCardProps> = ({ userData, userImage, onClose, shareUrl }) => {
     const baseAge = 32; // Assuming a base age for simulation
     const penalty = (10 - userData.sleep) * 1.2 + (userData.stress * 0.5) + (userData.nutrition.includes('Procesada') ? 3 : 0);
     const optimized = baseAge - 5;
@@ -56,10 +57,33 @@ export const BioCard: React.FC<BioCardProps> = ({ userData, userImage, onClose }
                 </div>
                 
                 <div className="p-4 bg-slate-900 border-t border-slate-800 flex gap-3">
-                    <button className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors">
-                      <Share2 size={16} /> COMPARTIR STORIES
+                    <button 
+                      className="flex-1 bg-cyan-600 hover:bg-cyan-500 text-white py-3 rounded-lg font-bold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-50" 
+                      disabled={!shareUrl}
+                      onClick={async () => {
+                        if (!shareUrl) return;
+                        try {
+                          if (navigator.share) {
+                            await navigator.share({ title: 'NANO_HABITS', url: `${window.location.origin}${shareUrl}` });
+                          } else {
+                            await navigator.clipboard.writeText(`${window.location.origin}${shareUrl}`);
+                          }
+                        } catch (e) {
+                          console.error('Share failed', e);
+                        }
+                      }}
+                    >
+                      <Share2 size={16} /> {shareUrl ? 'COMPARTIR' : 'ENLACE PENDIENTE'}
                     </button>
-                    <button className="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg flex items-center justify-center transition-colors">
+                    <button 
+                      className="px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg flex items-center justify-center transition-colors"
+                      onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = userImage;
+                        link.download = 'bio-card.jpg';
+                        link.click();
+                      }}
+                    >
                       <Download size={18} />
                     </button>
                 </div>
